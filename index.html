@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AYO-CEK — Analisis Your Occupational Check-up</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+  <!-- HALAMAN LOGIN -->
+  <section id="loginView" class="login-wrapper">
+    <div class="login-card">
+      <div class="brand-badge">
+        <div class="brand-icon">+</div>
+        <div>
+          <h1>AYO-CEK</h1>
+          <p>Analisis Your Occupational Check-up</p>
+        </div>
+      </div>
+
+      <div class="config-gas-box">
+        <label for="gasUrlInput">Endpoint Web App Google Apps Script (HTTPS)</label>
+        <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec" required />
+      </div>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="usernameInput">Username</label>
+          <input type="text" id="usernameInput" autocomplete="username" placeholder="Masukkan username" required />
+        </div>
+        <div class="form-group">
+          <label for="passwordInput">Kata Sandi</label>
+          <input type="password" id="passwordInput" autocomplete="current-password" placeholder="Masukkan kata sandi" required />
+        </div>
+        <div id="loginError" class="alert alert-danger hidden" role="alert"></div>
+        <button type="submit" id="btnLogin" class="btn btn-primary btn-block">Masuk ke Sistem</button>
+      </form>
+
+      <p class="privacy-note">
+        Sesi otomatis berakhir setelah 10 menit tanpa aktivitas. Sistem ini membantu analisis rekap MCU dan tidak menggantikan penilaian klinis dokter.
+      </p>
+    </div>
+  </section>
+
+  <!-- SHELL APLIKASI UTAMA -->
+  <div id="appShell" class="app-shell hidden">
+    <!-- Overlay Mobile -->
+    <div id="sidebarOverlay" class="sidebar-overlay hidden"></div>
+
+    <!-- Sidebar Kiri (Hijau Tua / Toska sesuai Referensi UI) -->
+    <aside id="sidebar" class="sidebar" aria-label="Navigasi Utama">
+      <div class="sidebar-header">
+        <div class="brand-logo">
+          <span class="logo-cross">+</span>
+          <div>
+            <strong>AYO-CEK</strong>
+            <small>Platform Analisis MCU</small>
+          </div>
+        </div>
+        <button id="btnCloseSidebar" class="btn-icon mobile-only" aria-label="Tutup Menu">&times;</button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-view="dashboard"><span>&#9638;</span> Dashboard</button>
+        <button class="nav-item" data-view="employees"><span>&#128101;</span> Data Karyawan</button>
+        <button class="nav-item" data-view="results"><span>&#128203;</span> Hasil MCU</button>
+        <button class="nav-item" data-view="upload"><span>&#8682;</span> Upload MCU</button>
+        <button class="nav-item" data-view="parameters"><span>&#9881;</span> Master Parameter</button>
+        <button class="nav-item admin-only hidden" data-view="users"><span>&#128272;</span> Manajemen User</button>
+        <button class="nav-item admin-only hidden" data-view="audit"><span>&#128220;</span> Audit Log</button>
+        <button class="nav-item" data-view="settings"><span>&#9874;</span> Pengaturan</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-info">
+          <strong id="sidebarUserName">Pengguna</strong>
+          <small id="sidebarUserRole">Role</small>
+        </div>
+        <div class="session-timer" id="sessionTimerDisplay">Sesi aktif: 10:00</div>
+        <button id="btnLogout" class="btn-logout">&#10162; Keluar (Logout)</button>
+      </div>
+    </aside>
+
+    <!-- Konten Utama -->
+    <main class="main-content">
+      <!-- Topbar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btnOpenSidebar" class="btn-icon mobile-only" aria-label="Buka Menu">&#9776;</button>
+          <div>
+            <h2 id="pageTitle">Dashboard</h2>
+            <p id="pageSubtitle">Ringkasan Evaluasi Medical Check-Up Karyawan</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button id="btnExportHtml" class="btn btn-outline">Unduh HTML</button>
+          <button id="btnExportPdf" class="btn btn-primary">Download PDF</button>
+        </div>
+      </header>
+
+      <!-- Banner Disclaimer Medis -->
+      <div class="banner-info" role="note">
+        <span class="banner-icon">&#9432;</span>
+        <div>
+          <strong>Catatan Interpretasi & Privasi:</strong> Status warna menunjukkan perbandingan nilai terhadap master rujukan aktif dan <strong>bukan diagnosis medis</strong>. Seluruh tindakan tercatat dalam audit log.
+        </div>
+      </div>
+
+      <!-- Panel Filter Global (Dapat dikombinasikan) -->
+      <section id="globalFilterBar" class="filter-card">
+        <div class="filter-grid">
+          <div class="filter-field">
+            <label for="filterEmployee">Nama / NIK Karyawan</label>
+            <input type="text" id="filterEmployee" placeholder="Cari nama atau NIK..." />
+          </div>
+          <div class="filter-field">
+            <label for="filterYear">Tahun</label>
+            <select id="filterYear">
+              <option value="">Semua Tahun</option>
+              <option value="2026" selected>2026</option>
+              <option value="2025">2025</option>
+              <option value="2024">2024</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="filterDate">Tanggal Pemeriksaan</label>
+            <input type="date" id="filterDate" />
+          </div>
+          <div class="filter-field">
+            <label for="filterDay">Hari Pemeriksaan</label>
+            <select id="filterDay">
+              <option value="">Semua Hari</option>
+              <option value="Senin">Senin</option>
+              <option value="Selasa">Selasa</option>
+              <option value="Rabu">Rabu</option>
+              <option value="Kamis">Kamis</option>
+              <option value="Jumat">Jumat</option>
+              <option value="Sabtu">Sabtu</option>
+              <option value="Minggu">Minggu</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="filterGroup">Kelompok Pemeriksaan</label>
+            <select id="filterGroup">
+              <option value="">Semua Kelompok</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="filterStatus">Status Hasil</label>
+            <select id="filterStatus">
+              <option value="">Semua Status</option>
+              <option value="NORMAL">Normal (Hijau)</option>
+              <option value="ABNORMAL">Di Luar Rujukan (Merah)</option>
+              <option value="REVIEW">Perlu Review (Kuning)</option>
+            </select>
+          </div>
+        </div>
+        <div class="filter-footer">
+          <!-- Visual / Animasi Kontekstual Kelompok Pemeriksaan (FR-13) -->
+          <div id="contextualVisualBox" class="contextual-visual" aria-live="polite">
+            <div id="contextualSvgContainer" class="svg-anim-box"></div>
+            <span id="contextualLabel">Menampilkan seluruh kelompok pemeriksaan MCU</span>
+          </div>
+          <div class="filter-buttons">
+            <button id="btnResetFilter" class="btn btn-outline">Reset Filter</button>
+            <button id="btnApplyFilter" class="btn btn-primary">Terapkan Filter</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 1: DASHBOARD -->
+      <section id="view-dashboard" class="view-section">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-head"><span>Karyawan Diperiksa</span><span class="kpi-badge bg-teal">&#128101;</span></div>
+            <div class="kpi-value" id="kpiEmployees">0</div>
+            <small>Sesuai filter aktif</small>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-head"><span>Total Pemeriksaan</span><span class="kpi-badge bg-teal">&#128203;</span></div>
+            <div class="kpi-value" id="kpiExams">0</div>
+            <small>Record kunjungan MCU</small>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-head"><span>Hasil Normal</span><span class="kpi-badge bg-green">&#10003;</span></div>
+            <div class="kpi-value text-green" id="kpiNormal">0</div>
+            <small>Dalam rentang rujukan</small>
+          </div>
+          <div class="kpi-card kpi-warn-border">
+            <div class="kpi-head"><span>Di Luar Rujukan</span><span class="kpi-badge bg-red">&#9888;</span></div>
+            <div class="kpi-value text-red" id="kpiAbnormal">0</div>
+            <small>Perlu perhatian medis</small>
+          </div>
+          <div class="kpi-card kpi-amber-border">
+            <div class="kpi-head"><span>Perlu Review</span><span class="kpi-badge bg-amber">&#8987;</span></div>
+            <div class="kpi-value text-amber" id="kpiReview">0</div>
+            <small>Teks / satuan / aturan belum aktif</small>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="card">
+            <h3>Distribusi Status Hasil MCU</h3>
+            <p class="card-sub">Proporsi Normal, Di Luar Rujukan, dan Perlu Review</p>
+            <div class="chart-container">
+              <canvas id="statusDonutChart"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Top 10 Parameter dengan Temuan di Luar Rujukan</h3>
+            <p class="card-sub">Berdasarkan jumlah hasil abnormal pada periode terpilih</p>
+            <div class="chart-container">
+              <canvas id="topFindingsBarChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Riwayat Unggahan Berkas MCU Terbaru</h3>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Batch ID</th>
+                  <th>Nama File</th>
+                  <th>Tahun</th>
+                  <th>Pengunggah</th>
+                  <th>Waktu Unggah</th>
+                  <th>Status</th>
+                  <th>Baris Diterima</th>
+                </tr>
+              </thead>
+              <tbody id="recentBatchesBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: DATA KARYAWAN -->
+      <section id="view-employees" class="view-section hidden">
+        <div class="card">
+          <div class="card-header-flex">
+            <h3>Daftar Karyawan Terdaftar</h3>
+            <input type="text" id="empSearchInput" placeholder="Filter nama / NIK / departemen..." class="input-sm" />
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>NIK / ID</th>
+                  <th>Nama Karyawan</th>
+                  <th>Departemen</th>
+                  <th>Jenis Kelamin</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="employeesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: HASIL MCU -->
+      <section id="view-results" class="view-section hidden">
+        <div class="card">
+          <div class="card-header-flex">
+            <h3>Rincian Hasil Pemeriksaan MCU</h3>
+            <span id="resultsCountBadge" class="badge-pill">0 data</span>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Tanggal / Hari</th>
+                  <th>Karyawan</th>
+                  <th>Kelompok</th>
+                  <th>Parameter</th>
+                  <th>Nilai Hasil</th>
+                  <th>Nilai Rujukan</th>
+                  <th>Status</th>
+                  <th>Keterangan</th>
+                </tr>
+              </thead>
+              <tbody id="mcuResultsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: UPLOAD MCU -->
+      <section id="view-upload" class="view-section hidden">
+        <div class="card">
+          <h3>Unggah Rekap Excel MCU (.xlsx)</h3>
+          <p class="card-sub">Sistem mendukung format matriks lebar (1 baris per karyawan) maupun format vertikal panjang. Berkas akan disimpan otomatis ke Google Drive folder tahun terpilih.</p>
+
+          <form id="uploadForm" class="upload-grid">
+            <div class="form-group">
+              <label for="uploadYear">Tahun Dokumen MCU</label>
+              <input type="number" id="uploadYear" min="2020" max="2035" value="2026" required />
+            </div>
+            <div class="form-group">
+              <label for="excelFileInput">Pilih File Excel (.xlsx)</label>
+              <input type="file" id="excelFileInput" accept=".xlsx" required />
+            </div>
+            <div class="form-group align-end">
+              <button type="submit" id="btnPreviewUpload" class="btn btn-primary">Unggah & Pratinjau</button>
+            </div>
+          </form>
+
+          <div id="uploadPreviewPanel" class="preview-box hidden">
+            <h4>Hasil Validasi & Pratinjau Impor</h4>
+            <div id="uploadSummaryMeta" class="meta
+            </div>
+
+          <div id="uploadErrorsBox" class="alert alert-danger hidden"></div>
+          <div id="uploadUnknownParamsBox" class="alert alert-warning hidden"></div>
+
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Baris</th>
+                  <th>NIK</th>
+                  <th>Nama Karyawan</th>
+                  <th>Tanggal</th>
+                  <th>Parameter</th>
+                  <th>Nilai Mentah</th>
+                </tr>
+              </thead>
+              <tbody id="uploadPreviewBody"></tbody>
+            </table>
+          </div>
+
+          <div class="confirm-actions">
+            <label for="duplicatePolicySelect">Kebijakan Duplikasi:</label>
+            <select id="duplicatePolicySelect" class="input-sm">
+              <option value="UPDATE">Perbarui data yang sudah ada (UPDATE)</option>
+              <option value="SKIP">Lewati duplikat (SKIP)</option>
+            </select>
+            <button id="btnCancelImport" class="btn btn-outline">Batalkan Batch</button>
+            <button id="btnConfirmImport" class="btn btn-primary">Konfirmasi & Impor Data</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: MASTER PARAMETER -->
+      <section id="view-parameters" class="view-section hidden">
+        <div class="card">
+          <div class="card-header-flex">
+            <div>
+              <h3>Master Parameter & Aturan Rujukan</h3>
+              <p class="card-sub">Perubahan aturan berlaku untuk analisis baru; hasil historis menyimpan snapshot aturan yang dipakai.</p>
+            </div>
+            <button id="btnNewParameter" class="btn btn-primary admin-only hidden">+ Tambah Parameter</button>
+          </div>
+
+          <div id="parameterFormCard" class="sub-card hidden">
+            <h4>Form Parameter / Aturan Rujukan</h4>
+            <form id="parameterForm" class="form-grid-2">
+              <input type="hidden" id="paramId" />
+              <div class="form-group">
+                <label for="paramGroup">Kelompok Pemeriksaan</label>
+                <input type="text" id="paramGroup" placeholder="Contoh: HEMATOLOGI LENGKAP" required />
+              </div>
+              <div class="form-group">
+                <label for="paramName">Nama Parameter</label>
+                <input type="text" id="paramName" placeholder="Contoh: Hemoglobin" required />
+              </div>
+              <div class="form-group">
+                <label for="paramUnit">Satuan Baku</label>
+                <input type="text" id="paramUnit" placeholder="Contoh: g/dL" />
+              </div>
+              <div class="form-group">
+                <label for="paramRuleType">Tipe Aturan (Rule Type)</label>
+                <select id="paramRuleType">
+                  <option value="RANGE">RANGE (Batas Bawah - Atas)</option>
+                  <option value="LT">LT (&lt; Batas)</option>
+                  <option value="LTE">LTE (&le; Batas)</option>
+                  <option value="GT">GT (&gt; Batas)</option>
+                  <option value="GTE">GTE (&ge; Batas)</option>
+                  <option value="ENUM">ENUM (Kategori Teks)</option>
+                  <option value="SEX_SPECIFIC">SEX_SPECIFIC (Laki-laki / Perempuan)</option>
+                  <option value="MULTI_RULE">MULTI_RULE (Bertingkat / Kondisi)</option>
+                  <option value="TEXT_REVIEW">TEXT_REVIEW (Teks / Narasi)</option>
+                  <option value="NO_RULE">NO_RULE (Belum Ada Aturan)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="paramSourceRef">Teks Rujukan Sumber</label>
+                <input type="text" id="paramSourceRef" placeholder="Contoh: 13.2 - 17.3" />
+              </div>
+              <div class="form-group">
+                <label for="paramRuleJson">Definisi Aturan JSON</label>
+                <input type="text" id="paramRuleJson" placeholder='{"min":13.2,"max":17.3}' value="{}" />
+              </div>
+              <div class="form-group full-span">
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="paramIsActive" checked /> Aktif digunakan untuk klasifikasi baru
+                </label>
+              </div>
+              <div class="form-group full-span flex-end">
+                <button type="button" id="btnCancelParamForm" class="btn btn-outline">Batal</button>
+                <button type="submit" class="btn btn-primary">Simpan Parameter</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Kelompok</th>
+                  <th>Parameter</th>
+                  <th>Satuan</th>
+                  <th>Tipe Aturan</th>
+                  <th>Rujukan Sumber</th>
+                  <th>Versi</th>
+                  <th>Status</th>
+                  <th class="admin-only hidden">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="parametersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 6: MANAJEMEN USER (ADMIN) -->
+      <section id="view-users" class="view-section hidden">
+        <div class="card">
+          <h3>Tambah / Perbarui Akun Pengguna</h3>
+          <form id="userForm" class="upload-grid">
+            <input type="hidden" id="editUserId" />
+            <div class="form-group">
+              <label for="newUsername">Username</label>
+              <input type="text" id="newUsername" required />
+            </div>
+            <div class="form-group">
+              <label for="newDisplayName">Nama Lengkap</label>
+              <input type="text" id="newDisplayName" required />
+            </div>
+            <div class="form-group">
+              <label for="newUserRole">Role</label>
+              <select id="newUserRole">
+                <option value="user">User / Analis</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="newUserPassword">Password (min 8 karakter, wajib untuk akun baru)</label>
+              <input type="password" id="newUserPassword" minlength="8" />
+            </div>
+            <div class="form-group align-end">
+              <button type="submit" class="btn btn-primary">Simpan Akun</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Daftar Akun Pengguna</h3>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>User ID</th>
+                  <th>Username</th>
+                  <th>Nama</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th>Login Terakhir</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="usersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 7: AUDIT LOG (ADMIN) -->
+      <section id="view-audit" class="view-section hidden">
+        <div class="card">
+          <h3>Audit Log Sistem</h3>
+          <p class="card-sub">Mencatat login, logout, perubahan master, unggah file, impor, ekspor, dan tindakan administratif.</p>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Waktu</th>
+                  <th>Aktor</th>
+                  <th>Event</th>
+                  <th>Target</th>
+                  <th>Hasil</th>
+                  <th>Metadata</th>
+                </tr>
+              </thead>
+              <tbody id="auditTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 8: PENGATURAN -->
+      <section id="view-settings" class="view-section hidden">
+        <div class="card">
+          <h3>Ubah Kata Sandi Akun Saya</h3>
+          <form id="changePasswordForm" class="upload-grid">
+            <div class="form-group">
+              <label for="oldPasswordInput">Kata Sandi Lama</label>
+              <input type="password" id="oldPasswordInput" required />
+            </div>
+            <div class="form-group">
+              <label for="newPasswordInput">Kata Sandi Baru (min 8 karakter)</label>
+              <input type="password" id="newPasswordInput" minlength="8" required />
+            </div>
+            <div class="form-group align-end">
+              <button type="submit" class="btn btn-primary">Perbarui Kata Sandi</button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL DETAIL HASIL KARYAWAN -->
+  <div id="detailModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="detailModalTitle">Detail Hasil MCU Karyawan</h3>
+        <button id="btnCloseModal" class="btn-icon" aria-label="Tutup Modal">&times;</button>
+      </div>
+      <div class="alert alert-warning" id="detailDisclaimerBox"></div>
+      <div id="detailGroupedBody"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
