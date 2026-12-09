@@ -63,15 +63,15 @@
         <button type="button" id="btnCloseSidebar" class="btn-icon mobile-only" aria-label="Tutup Menu">&times;</button>
       </div>
 
-      <nav class="sidebar-nav">
-        <button type="button" class="nav-item active" data-view="dashboard"><span>&#9638;</span> Dashboard</button>
-        <button type="button" class="nav-item" data-view="employees"><span>&#128101;</span> Data Karyawan</button>
-        <button type="button" class="nav-item" data-view="results"><span>&#128203;</span> Hasil MCU</button>
-        <button type="button" class="nav-item" data-view="upload"><span>&#8682;</span> Upload MCU</button>
-        <button type="button" class="nav-item" data-view="parameters"><span>&#9881;</span> Master Parameter</button>
-        <button type="button" class="nav-item admin-only hidden" data-view="users"><span>&#128272;</span> Manajemen User</button>
-        <button type="button" class="nav-item admin-only hidden" data-view="audit"><span>&#128220;</span> Audit Log</button>
-        <button type="button" class="nav-item" data-view="settings"><span>&#9874;</span> Pengaturan</button>
+      <nav class="sidebar-nav" aria-label="Menu Aplikasi">
+        <button type="button" class="nav-item active" data-view="dashboard"><span>&#9638;</span><span class="nav-label">Dashboard</span></button>
+        <button type="button" class="nav-item" data-view="employees"><span>&#128101;</span><span class="nav-label">Karyawan</span></button>
+        <button type="button" class="nav-item" data-view="results"><span>&#128203;</span><span class="nav-label">Hasil MCU</span></button>
+        <button type="button" class="nav-item" data-view="upload"><span>&#8682;</span><span class="nav-label">Upload</span></button>
+        <button type="button" class="nav-item" data-view="parameters"><span>&#9881;</span><span class="nav-label">Parameter</span></button>
+        <button type="button" class="nav-item admin-only hidden" data-view="users"><span>&#128272;</span><span class="nav-label">User</span></button>
+        <button type="button" class="nav-item admin-only hidden" data-view="audit"><span>&#128220;</span><span class="nav-label">Audit Log</span></button>
+        <button type="button" class="nav-item" data-view="settings"><span>&#9874;</span><span class="nav-label">Pengaturan</span></button>
       </nav>
 
       <div class="sidebar-footer">
@@ -90,7 +90,7 @@
     <main class="main-content">
       <header class="topbar">
         <div class="topbar-left">
-          <button type="button" id="btnOpenSidebar" class="btn-icon mobile-only" aria-label="Buka Menu">&#9776;</button>
+          <img src="./icons/icon-192.png" alt="AYO-CEK" class="logo-img mobile-only" width="32" height="32" />
           <div>
             <h2 id="pageTitle">Dashboard</h2>
             <p id="pageSubtitle">Ringkasan Evaluasi Medical Check-Up Karyawan</p>
