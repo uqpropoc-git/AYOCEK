@@ -1,7 +1,14 @@
-const SESSION_DURATION_MS = 10 * 60 * 1000;
+/**
+ * AYO-CEK Frontend Controller (GitHub Pages -> Google Apps Script API)
+ * Endpoint GAS dibaca dari config.js sehingga user hanya input username & password.
+ */
+
+const CONFIG_OBJ = window.AYO_CEK_CONFIG || {};
+const SESSION_DURATION_MS = Number(CONFIG_OBJ.SESSION_DURATION_MS) || (10 * 60 * 1000);
+const DEFAULT_GAS_URL = String(CONFIG_OBJ.GAS_WEB_APP_URL || '').trim();
 
 const state = {
-  apiUrl: localStorage.getItem('ayo_cek_gas_url') || '',
+  apiUrl: DEFAULT_GAS_URL || (localStorage.getItem('ayo_cek_gas_url') || '').trim(),
   token: sessionStorage.getItem('ayo_cek_token') || '',
   user: JSON.parse(sessionStorage.getItem('ayo_cek_user') || 'null'),
   expiresAt: Number(sessionStorage.getItem('ayo_cek_expires_at') || '0'),
@@ -27,9 +34,18 @@ function escapeHtml_(str) {
     .replace(/'/g, '&#39;');
 }
 
+function resolveApiUrl_() {
+  const fromConfig = String(window.AYO_CEK_CONFIG?.GAS_WEB_APP_URL || '').trim();
+  if (fromConfig && !fromConfig.includes('GANTI_DENGAN_DEPLOYMENT_ID_ANDA')) {
+    return fromConfig;
+  }
+  return state.apiUrl || fromConfig;
+}
+
 async function callApi(action, payload = {}, isUserActivity = true) {
-  if (!state.apiUrl) {
-    throw new Error('URL Web App Google Apps Script belum diatur.');
+  const endpoint = resolveApiUrl_();
+  if (!endpoint || endpoint.includes('GANTI_DENGAN_DEPLOYMENT_ID_ANDA')) {
+    throw new Error('URL Web App Google Apps Script belum dikonfigurasi pada file config.js.');
   }
 
   const body = Object.assign({
@@ -38,7 +54,7 @@ async function callApi(action, payload = {}, isUserActivity = true) {
     isUserActivity: isUserActivity
   }, payload);
 
-  const res = await fetch(state.apiUrl, {
+  const res = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify(body)
@@ -113,9 +129,6 @@ function showLoginView(errorMsg = '') {
   const loginView = byId_('loginView');
   if (appShell) appShell.classList.add('hidden');
   if (loginView) loginView.classList.remove('hidden');
-
-  const gasInput = byId_('gasUrlInput');
-  if (gasInput) gasInput.value = state.apiUrl;
 
   const errBox = byId_('loginError');
   if (errBox) {
@@ -765,12 +778,8 @@ function triggerDownload(blob, fileName) {
 
 byId_('loginForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const url = (byId_('gasUrlInput')?.value || '').trim();
   const username = (byId_('usernameInput')?.value || '').trim();
   const password = byId_('passwordInput')?.value || '';
-
-  state.apiUrl = url;
-  localStorage.setItem('ayo_cek_gas_url', url);
 
   const btn = byId_('btnLogin');
   try {
@@ -864,7 +873,8 @@ byId_('btnInstallPwa')?.addEventListener('click', async () => {
 });
 
 (function init() {
-  if (state.token && state.user && state.apiUrl && Date.now() < state.expiresAt) {
+  const endpoint = resolveApiUrl_();
+  if (state.token && state.user && endpoint && Date.now() < state.expiresAt) {
     showAppShell();
   } else {
     showLoginView();
