@@ -60,6 +60,18 @@ code {
 /* ==========================================================================
    HALAMAN LOGIN
    ========================================================================== */
+.brand-icon-img {
+  border-radius: 12px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.logo-img {
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
 .login-wrapper {
   min-height: 100vh;
   display: flex;
