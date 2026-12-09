@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AYO-CEK — Stylesheet (Responsive + Medical Analytics + PWA)
+   AYO-CEK — Stylesheet (Responsive + Bottom Nav Mobile/Tablet + PWA)
    ========================================================================== */
 
 :root {
@@ -28,6 +28,7 @@
   --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
   --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08);
   --sidebar-width: 260px;
+  --bottom-nav-height: 68px;
 }
 
 * {
@@ -60,18 +61,6 @@ code {
 /* ==========================================================================
    HALAMAN LOGIN
    ========================================================================== */
-.brand-icon-img {
-  border-radius: 12px;
-  object-fit: cover;
-  flex-shrink: 0;
-}
-
-.logo-img {
-  border-radius: 8px;
-  object-fit: cover;
-  flex-shrink: 0;
-}
-
 .login-wrapper {
   min-height: 100vh;
   display: flex;
@@ -97,17 +86,9 @@ code {
   margin-bottom: 20px;
 }
 
-.brand-icon {
-  width: 46px;
-  height: 46px;
+.brand-icon-img {
   border-radius: 12px;
-  background: var(--primary);
-  color: #FFFFFF;
-  font-size: 28px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  object-fit: cover;
   flex-shrink: 0;
 }
 
@@ -121,14 +102,6 @@ code {
   margin: 2px 0 0;
   font-size: 0.85rem;
   color: var(--text-muted);
-}
-
-.config-gas-box {
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 12px;
-  margin-bottom: 16px;
 }
 
 .form-group {
@@ -289,7 +262,7 @@ select:focus {
 }
 
 /* ==========================================================================
-   SHELL APLIKASI & SIDEBAR
+   SHELL APLIKASI & SIDEBAR (DESKTOP)
    ========================================================================== */
 .app-shell {
   display: flex;
@@ -307,7 +280,6 @@ select:focus {
   left: 0;
   bottom: 0;
   z-index: 40;
-  transition: transform 0.22s ease;
 }
 
 .sidebar-header {
@@ -324,17 +296,10 @@ select:focus {
   gap: 10px;
 }
 
-.logo-cross {
-  width: 34px;
-  height: 34px;
+.logo-img {
   border-radius: 8px;
-  background: var(--primary);
-  color: #FFFFFF;
-  font-weight: 700;
-  font-size: 20px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  object-fit: cover;
+  flex-shrink: 0;
 }
 
 .brand-logo strong {
@@ -444,10 +409,7 @@ select:focus {
 }
 
 .sidebar-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.55);
-  z-index: 35;
+  display: none;
 }
 
 /* ==========================================================================
@@ -854,7 +816,7 @@ select:focus {
 }
 
 /* ==========================================================================
-   RESPONSIVE BREAKPOINTS
+   RESPONSIVE BREAKPOINTS (TABLET & HANDPHONE -> MENU DI BAWAH)
    ========================================================================== */
 .mobile-only {
   display: none;
@@ -874,17 +836,92 @@ select:focus {
     display: inline-flex;
   }
 
-  .sidebar {
-    transform: translateX(-100%);
+  .app-shell {
+    flex-direction: column;
   }
 
-  .sidebar.open {
-    transform: translateX(0);
+  /* Ubah sidebar kiri menjadi bottom navigation bar yang menempel di bawah layar */
+  .sidebar {
+    position: fixed;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: auto;
+    min-height: var(--bottom-nav-height);
+    flex-direction: row;
+    align-items: stretch;
+    background: #0F172A;
+    border-top: 1px solid rgba(148, 163, 184, 0.25);
+    box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.16);
+    z-index: 50;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .sidebar-header,
+  .sidebar-footer {
+    display: none;
+  }
+
+  .sidebar-nav {
+    flex: 1;
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 6px 8px;
+    gap: 4px;
+    scrollbar-width: none;
+  }
+
+  .sidebar-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nav-item {
+    width: auto;
+    min-width: 72px;
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 6px 8px;
+    gap: 3px;
+    font-size: 0.72rem;
+    border-radius: 8px;
+  }
+
+  .nav-item span:first-child {
+    font-size: 1.05rem;
+    line-height: 1;
+  }
+
+  .nav-label {
+    white-space: nowrap;
+    line-height: 1.15;
   }
 
   .main-content {
     margin-left: 0;
-    padding: 14px 14px 28px;
+    padding: 12px 12px calc(var(--bottom-nav-height) + 24px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .topbar {
+    padding: 12px 14px;
+    flex-wrap: wrap;
+  }
+
+  .topbar h2 {
+    font-size: 1.08rem;
+  }
+
+  .topbar-actions {
+    width: 100%;
+    justify-content: flex-end;
   }
 
   .charts-grid,
@@ -908,8 +945,13 @@ select:focus {
     grid-template-columns: 1fr;
   }
 
-  .topbar {
-    flex-direction: column;
-    align-items: flex-start;
+  .nav-item {
+    min-width: 64px;
+    padding: 6px 6px;
+  }
+
+  .modal {
+    padding: 10px;
+    padding-bottom: calc(var(--bottom-nav-height) + 12px);
   }
 }
