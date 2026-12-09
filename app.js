@@ -116,8 +116,13 @@ function startSessionCountdown() {
     const totalSec = Math.floor(remainingMs / 1000);
     const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
     const sec = String(totalSec % 60).padStart(2, '0');
+    const label = `Sesi aktif: ${min}:${sec}`;
+
     const el = byId_('sessionTimerDisplay');
-    if (el) el.textContent = `Sesi aktif: ${min}:${sec}`;
+    if (el) el.textContent = label;
+
+    const mobileTimerEl = byId_('mobileSessionTimer');
+    if (mobileTimerEl) mobileTimerEl.textContent = label;
   };
 
   tick();
@@ -148,10 +153,14 @@ async function showAppShell() {
   if (loginView) loginView.classList.add('hidden');
   if (appShell) appShell.classList.remove('hidden');
 
+  const displayName = state.user?.display_name || state.user?.username || 'Pengguna';
   const nameEl = byId_('sidebarUserName');
   const roleEl = byId_('sidebarUserRole');
-  if (nameEl) nameEl.textContent = state.user?.display_name || state.user?.username || 'Pengguna';
+  if (nameEl) nameEl.textContent = displayName;
   if (roleEl) roleEl.textContent = `Role: ${state.user?.role || 'user'}`;
+
+  const mobileUserEl = byId_('mobileUserText');
+  if (mobileUserEl) mobileUserEl.textContent = displayName;
 
   const isAdmin = String(state.user?.role || '').toLowerCase() === 'admin';
   document.querySelectorAll('.admin-only').forEach(el => {
@@ -808,10 +817,13 @@ byId_('loginForm')?.addEventListener('submit', async (e) => {
   }
 });
 
-byId_('btnLogout')?.addEventListener('click', async () => {
+async function performLogout() {
   try { await callApi('auth.logout', {}, false); } catch (e) {}
   forceSessionExpired('Anda telah keluar dari sistem.');
-});
+}
+
+byId_('btnLogout')?.addEventListener('click', performLogout);
+byId_('btnMobileLogout')?.addEventListener('click', performLogout);
 
 document.querySelectorAll('.nav-item').forEach(btn => {
   btn.addEventListener('click', () => switchView(btn.dataset.view));
