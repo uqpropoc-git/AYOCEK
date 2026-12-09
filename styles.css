@@ -31,7 +31,6 @@ body {
 
 .hidden { display: none !important; }
 
-/* LOGIN */
 .login-wrapper {
   min-height: 100vh;
   display: flex;
@@ -97,7 +96,6 @@ body {
   text-align: center;
 }
 
-/* APP SHELL */
 .app-shell { display: flex; min-height: 100vh; }
 
 .sidebar {
@@ -185,7 +183,6 @@ body {
   max-width: 100%;
 }
 
-/* TOPBAR */
 .topbar {
   display: flex;
   justify-content: space-between;
@@ -212,7 +209,6 @@ body {
   margin-bottom: 16px;
 }
 
-/* FILTER BAR & ANIMASI KONTEKSTUAL */
 .filter-card, .card {
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -275,7 +271,6 @@ body {
   .sidebar { transition: none !important; }
 }
 
-/* KPI & CHARTS */
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -314,7 +309,6 @@ body {
 
 .chart-container { position: relative; height: 270px; }
 
-/* TABLES & BADGES */
 .table-responsive { width: 100%; overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .data-table th, .data-table td {
@@ -337,7 +331,6 @@ body {
 .st-ABNORMAL_LOW, .st-ABNORMAL_HIGH, .st-ABNORMAL_CATEGORY { background: var(--red-bg); color: var(--red); }
 .st-REVIEW, .st-NOT_REPORTED { background: var(--amber-bg); color: var(--amber); }
 
-/* BUTTONS & ALERTS */
 .btn {
   padding: 9px 15px;
   border-radius: 8px;
@@ -357,6 +350,15 @@ body {
 .alert-danger { background: var(--red-bg); color: var(--red); border: 1px solid #FCA5A5; }
 .alert-warning { background: var(--amber-bg); color: var(--amber); border: 1px solid #FCD34D; }
 
+.meta-box {
+  background: #F8FAFC;
+  border: 1px solid var(--border);
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
 .upload-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; align-items: end; }
 .form-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
 .full-span { grid-column: 1 / -1; }
@@ -367,7 +369,6 @@ body {
 .input-sm { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; }
 .badge-pill { background: #E2E8F0; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
 
-/* MODAL */
 .modal {
   position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
   display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 60;
@@ -378,7 +379,6 @@ body {
 }
 .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
 
-/* RESPONSIVE */
 .mobile-only { display: none; }
 
 @media (max-width: 1100px) {
