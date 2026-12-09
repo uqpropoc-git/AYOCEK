@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AYO-CEK — Analisis Your Occupational Check-up</title>
   <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#0B5D47" />
+  <meta name="theme-color" content="#FF2E54" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AYO-CEK" />
-  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
@@ -20,16 +21,11 @@
   <section id="loginView" class="login-wrapper">
     <div class="login-card">
       <div class="brand-badge">
-        <div class="brand-icon">+</div>
+        <img src="./icons/icon-192.png" alt="Logo AYO-CEK" class="brand-icon-img" width="48" height="48" />
         <div>
           <h1>AYO-CEK</h1>
           <p>Analisis Your Occupational Check-up</p>
         </div>
-      </div>
-
-      <div class="config-gas-box">
-        <label for="gasUrlInput">Endpoint Web App Google Apps Script (HTTPS)</label>
-        <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec" required />
       </div>
 
       <form id="loginForm">
@@ -58,13 +54,13 @@
     <aside id="sidebar" class="sidebar" aria-label="Navigasi Utama">
       <div class="sidebar-header">
         <div class="brand-logo">
-          <span class="logo-cross">+</span>
+          <img src="./icons/icon-192.png" alt="Logo AYO-CEK" class="logo-img" width="36" height="36" />
           <div>
             <strong>AYO-CEK</strong>
             <small>Platform Analisis MCU</small>
           </div>
         </div>
-        <button id="btnCloseSidebar" class="btn-icon mobile-only" aria-label="Tutup Menu">&times;</button>
+        <button type="button" id="btnCloseSidebar" class="btn-icon mobile-only" aria-label="Tutup Menu">&times;</button>
       </div>
 
       <nav class="sidebar-nav">
@@ -540,6 +536,7 @@
     </div>
   </div>
 
+  <script src="config.js"></script>
   <script src="app.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
