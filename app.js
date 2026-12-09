@@ -1,5 +1,6 @@
 /**
  * AYO-CEK Frontend Controller (GitHub Pages -> Google Apps Script API)
+ * Mendukung alur MCU Analytics, Upload/Import, Session 10 Menit, dan PWA Install.
  */
 
 const SESSION_DURATION_MS = 10 * 60 * 1000;
@@ -14,11 +15,27 @@ const state = {
   currentBatchId: null,
   donutChart: null,
   barChart: null,
-  timerInterval: null
+  timerInterval: null,
+  deferredPwaPrompt: null
 };
 
+function byId_(id) {
+  return document.getElementById(id);
+}
+
+function escapeHtml_(str) {
+  return String(str === null || str === undefined ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 async function callApi(action, payload = {}, isUserActivity = true) {
-  if (!state.apiUrl) throw new Error('URL Web App Google Apps Script belum diatur.');
+  if (!state.apiUrl) {
+    throw new Error('URL Web App Google Apps Script belum diatur.');
+  }
 
   const body = Object.assign({
     action: action,
@@ -32,7 +49,14 @@ async function callApi(action, payload = {}, isUserActivity = true) {
     body: JSON.stringify(body)
   });
 
-  const data = await res.json();
+  const rawText = await res.text();
+  let data;
+  try {
+    data = JSON.parse(rawText);
+  } catch (e) {
+    throw new Error('Respons server bukan JSON valid. Periksa deployment Web App Google Apps Script.');
+  }
+
   if (!data.ok) {
     if (data.unauthorized) {
       forceSessionExpired(data.error || 'Sesi berakhir otomatis setelah 10 menit tidak aktif.');
@@ -72,7 +96,7 @@ function startSessionCountdown() {
     state.expiresAt = Date.now() + SESSION_DURATION_MS;
   }
 
-  state.timerInterval = setInterval(() => {
+  const tick = () => {
     const remainingMs = state.expiresAt - Date.now();
     if (remainingMs <= 0) {
       forceSessionExpired('Sesi berakhir otomatis setelah 10 menit tanpa aktivitas.');
@@ -81,46 +105,68 @@ function startSessionCountdown() {
     const totalSec = Math.floor(remainingMs / 1000);
     const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
     const sec = String(totalSec % 60).padStart(2, '0');
-    const el = document.getElementById('sessionTimerDisplay');
+    const el = byId_('sessionTimerDisplay');
     if (el) el.textContent = `Sesi aktif: ${min}:${sec}`;
-  }, 1000);
+  };
+
+  tick();
+  state.timerInterval = setInterval(tick, 1000);
 }
 
 function showLoginView(errorMsg = '') {
-  document.getElementById('appShell').classList.add('hidden');
-  document.getElementById('loginView').classList.remove('hidden');
-  document.getElementById('gasUrlInput').value = state.apiUrl;
-  const errBox = document.getElementById('loginError');
-  if (errorMsg) {
-    errBox.textContent = errorMsg;
-    errBox.classList.remove('hidden');
-  } else {
-    errBox.classList.add('hidden');
+  const appShell = byId_('appShell');
+  const loginView = byId_('loginView');
+  if (appShell) appShell.classList.add('hidden');
+  if (loginView) loginView.classList.remove('hidden');
+
+  const gasInput = byId_('gasUrlInput');
+  if (gasInput) gasInput.value = state.apiUrl;
+
+  const errBox = byId_('loginError');
+  if (errBox) {
+    if (errorMsg) {
+      errBox.textContent = errorMsg;
+      errBox.classList.remove('hidden');
+    } else {
+      errBox.textContent = '';
+      errBox.classList.add('hidden');
+    }
   }
 }
 
 async function showAppShell() {
-  document.getElementById('loginView').classList.add('hidden');
-  document.getElementById('appShell').classList.remove('hidden');
+  const loginView = byId_('loginView');
+  const appShell = byId_('appShell');
+  if (loginView) loginView.classList.add('hidden');
+  if (appShell) appShell.classList.remove('hidden');
 
-  document.getElementById('sidebarUserName').textContent = state.user.display_name || state.user.username;
-  document.getElementById('sidebarUserRole').textContent = `Role: ${state.user.role}`;
+  const nameEl = byId_('sidebarUserName');
+  const roleEl = byId_('sidebarUserRole');
+  if (nameEl) nameEl.textContent = state.user?.display_name || state.user?.username || 'Pengguna';
+  if (roleEl) roleEl.textContent = `Role: ${state.user?.role || 'user'}`;
 
-  const isAdmin = String(state.user.role).toLowerCase() === 'admin';
+  const isAdmin = String(state.user?.role || '').toLowerCase() === 'admin';
   document.querySelectorAll('.admin-only').forEach(el => {
     el.classList.toggle('hidden', !isAdmin);
   });
 
   startSessionCountdown();
-  await loadParametersDropdown();
-  updateContextualVisual('');
+
+  try {
+    await loadParametersDropdown();
+  } catch (err) {
+    console.warn('Gagal memuat daftar parameter awal:', err.message);
+  }
+
+  const groupSelect = byId_('filterGroup');
+  updateContextualVisual(groupSelect ? groupSelect.value : '');
   switchView('dashboard');
 }
 
 function switchView(viewName) {
   state.currentView = viewName;
   document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
-  const targetSec = document.getElementById(`view-${viewName}`);
+  const targetSec = byId_(`view-${viewName}`);
   if (targetSec) targetSec.classList.remove('hidden');
 
   document.querySelectorAll('.nav-item').forEach(btn => {
@@ -139,11 +185,15 @@ function switchView(viewName) {
   };
 
   const info = titles[viewName] || ['AYO-CEK', ''];
-  document.getElementById('pageTitle').textContent = info[0];
-  document.getElementById('pageSubtitle').textContent = info[1];
+  const pageTitle = byId_('pageTitle');
+  const pageSubtitle = byId_('pageSubtitle');
+  if (pageTitle) pageTitle.textContent = info[0];
+  if (pageSubtitle) pageSubtitle.textContent = info[1];
 
-  document.getElementById('sidebar').classList.remove('open');
-  document.getElementById('sidebarOverlay').classList.add('hidden');
+  const sidebar = byId_('sidebar');
+  const overlay = byId_('sidebarOverlay');
+  if (sidebar) sidebar.classList.remove('open');
+  if (overlay) overlay.classList.add('hidden');
 
   if (viewName === 'dashboard') refreshDashboard();
   if (viewName === 'results') refreshResultsTable();
@@ -155,19 +205,20 @@ function switchView(viewName) {
 
 function getActiveFilters() {
   return {
-    employeeQuery: document.getElementById('filterEmployee').value.trim(),
-    year: document.getElementById('filterYear').value,
-    date: document.getElementById('filterDate').value,
-    dayOfWeek: document.getElementById('filterDay').value,
-    groupName: document.getElementById('filterGroup').value,
-    status: document.getElementById('filterStatus').value
+    employeeQuery: (byId_('filterEmployee')?.value || '').trim(),
+    year: byId_('filterYear')?.value || '',
+    date: byId_('filterDate')?.value || '',
+    dayOfWeek: byId_('filterDay')?.value || '',
+    groupName: byId_('filterGroup')?.value || '',
+    status: byId_('filterStatus')?.value || ''
   };
 }
 
 function updateContextualVisual(groupName) {
   const g = String(groupName || '').toUpperCase();
-  const container = document.getElementById('contextualSvgContainer');
-  const label = document.getElementById('contextualLabel');
+  const container = byId_('contextualSvgContainer');
+  const label = byId_('contextualLabel');
+  if (!container || !label) return;
 
   let svg = '';
   let desc = 'Menampilkan seluruh kelompok pemeriksaan MCU';
@@ -215,71 +266,78 @@ async function refreshDashboard() {
   try {
     const res = await callApi('dashboard.summary', { filters: getActiveFilters() });
     const kpi = res.kpi || {};
-    document.getElementById('kpiEmployees').textContent = kpi.totalEmployees ?? 0;
-    document.getElementById('kpiExams').textContent = kpi.totalExaminations ?? 0;
-    document.getElementById('kpiNormal').textContent = kpi.normalCount ?? 0;
-    document.getElementById('kpiAbnormal').textContent = kpi.abnormalCount ?? 0;
-    document.getElementById('kpiReview').textContent = kpi.reviewCount ?? 0;
+    if (byId_('kpiEmployees')) byId_('kpiEmployees').textContent = kpi.totalEmployees ?? 0;
+    if (byId_('kpiExams')) byId_('kpiExams').textContent = kpi.totalExaminations ?? 0;
+    if (byId_('kpiNormal')) byId_('kpiNormal').textContent = kpi.normalCount ?? 0;
+    if (byId_('kpiAbnormal')) byId_('kpiAbnormal').textContent = kpi.abnormalCount ?? 0;
+    if (byId_('kpiReview')) byId_('kpiReview').textContent = kpi.reviewCount ?? 0;
 
     renderCharts(kpi, res.topFindings || []);
     renderRecentBatches(res.recentBatches || []);
   } catch (err) {
-    console.error(err);
+    console.error('Error refreshDashboard:', err);
   }
 }
 
 function renderCharts(kpi, topFindings) {
-  const donutCtx = document.getElementById('statusDonutChart').getContext('2d');
-  if (state.donutChart) state.donutChart.destroy();
-  state.donutChart = new Chart(donutCtx, {
-    type: 'doughnut',
-    data: {
-      labels: ['Normal', 'Di Luar Rujukan', 'Perlu Review', 'Tidak Dilaporkan'],
-      datasets: [{
-        data: [kpi.normalCount || 0, kpi.abnormalCount || 0, kpi.reviewCount || 0, kpi.notReportedCount || 0],
-        backgroundColor: ['#15803D', '#DC2626', '#D97706', '#94A3B8']
-      }]
-    },
-    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
-  });
+  const donutCanvas = byId_('statusDonutChart');
+  if (donutCanvas && typeof Chart !== 'undefined') {
+    const donutCtx = donutCanvas.getContext('2d');
+    if (state.donutChart) state.donutChart.destroy();
+    state.donutChart = new Chart(donutCtx, {
+      type: 'doughnut',
+      data: {
+        labels: ['Normal', 'Di Luar Rujukan', 'Perlu Review', 'Tidak Dilaporkan'],
+        datasets: [{
+          data: [kpi.normalCount || 0, kpi.abnormalCount || 0, kpi.reviewCount || 0, kpi.notReportedCount || 0],
+          backgroundColor: ['#15803D', '#DC2626', '#D97706', '#94A3B8']
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+    });
+  }
 
-  const barCtx = document.getElementById('topFindingsBarChart').getContext('2d');
-  if (state.barChart) state.barChart.destroy();
-  state.barChart = new Chart(barCtx, {
-    type: 'bar',
-    data: {
-      labels: topFindings.map(f => f.label),
-      datasets: [{
-        label: 'Jumlah Temuan di Luar Rujukan',
-        data: topFindings.map(f => f.count),
-        backgroundColor: '#0B5D47',
-        borderRadius: 6
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      indexAxis: 'y',
-      plugins: { legend: { display: false } }
-    }
-  });
+  const barCanvas = byId_('topFindingsBarChart');
+  if (barCanvas && typeof Chart !== 'undefined') {
+    const barCtx = barCanvas.getContext('2d');
+    if (state.barChart) state.barChart.destroy();
+    state.barChart = new Chart(barCtx, {
+      type: 'bar',
+      data: {
+        labels: topFindings.map(f => f.label),
+        datasets: [{
+          label: 'Jumlah Temuan di Luar Rujukan',
+          data: topFindings.map(f => f.count),
+          backgroundColor: '#0B5D47',
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        indexAxis: 'y',
+        plugins: { legend: { display: false } }
+      }
+    });
+  }
 }
 
 function renderRecentBatches(batches) {
-  const tbody = document.getElementById('recentBatchesBody');
+  const tbody = byId_('recentBatchesBody');
+  if (!tbody) return;
   if (!batches.length) {
     tbody.innerHTML = '<tr><td colspan="7">Belum ada riwayat unggahan.</td></tr>';
     return;
   }
   tbody.innerHTML = batches.map(b => `
     <tr>
-      <td><code>${b.batch_id}</code></td>
-      <td>${b.file_name}</td>
-      <td>${b.year_folder}</td>
-      <td>${b.uploaded_by}</td>
-      <td>${String(b.uploaded_at || '').slice(0, 16).replace('T', ' ')}</td>
-      <td><span class="status-badge st-NORMAL">${b.process_status}</span></td>
-      <td>${b.accepted_rows ?? 0}</td>
+      <td><code>${escapeHtml_(b.batch_id)}</code></td>
+      <td>${escapeHtml_(b.file_name)}</td>
+      <td>${escapeHtml_(b.year_folder)}</td>
+      <td>${escapeHtml_(b.uploaded_by)}</td>
+      <td>${escapeHtml_(String(b.uploaded_at || '').slice(0, 16).replace('T', ' '))}</td>
+      <td><span class="status-badge st-NORMAL">${escapeHtml_(b.process_status)}</span></td>
+      <td>${escapeHtml_(b.accepted_rows ?? 0)}</td>
     </tr>
   `).join('');
 }
@@ -293,106 +351,135 @@ function formatStatusBadge(status) {
     REVIEW: 'Perlu Review',
     NOT_REPORTED: 'Tidak Dilaporkan'
   };
-  return `<span class="status-badge st-${status}">${map[status] || status}</span>`;
+  const safeStatus = escapeHtml_(status);
+  return `<span class="status-badge st-${safeStatus}">${escapeHtml_(map[status] || status)}</span>`;
 }
 
 async function refreshResultsTable() {
-  const res = await callApi('mcu.search', { filters: getActiveFilters(), page: 1, pageSize: 100 });
-  document.getElementById('resultsCountBadge').textContent = `${res.total} hasil`;
-  const tbody = document.getElementById('mcuResultsBody');
-  if (!res.results.length) {
-    tbody.innerHTML = '<tr><td colspan="8">Tidak ada data hasil MCU yang sesuai filter.</td></tr>';
-    return;
+  const tbody = byId_('mcuResultsBody');
+  const badge = byId_('resultsCountBadge');
+  if (!tbody) return;
+
+  try {
+    const res = await callApi('mcu.search', { filters: getActiveFilters(), page: 1, pageSize: 100 });
+    const list = res.results || [];
+    if (badge) badge.textContent = `${res.total ?? list.length} hasil`;
+
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="8">Tidak ada data hasil MCU yang sesuai filter.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list.map(r => `
+      <tr>
+        <td>${escapeHtml_(r.examination_date)}<br><small>${escapeHtml_(r.examination_day)}</small></td>
+        <td><a href="#" onclick="openEmployeeDetail('${escapeHtml_(r.employee_id)}');return false;"><strong>${escapeHtml_(r.employee_name)}</strong></a><br><small>${escapeHtml_(r.employee_number || '-')}</small></td>
+        <td>${escapeHtml_(r.group_name)}</td>
+        <td>${escapeHtml_(r.parameter_name)}</td>
+        <td><strong>${escapeHtml_(r.raw_value)}</strong> ${escapeHtml_(r.unit)}</td>
+        <td>${escapeHtml_(r.reference_snapshot || '-')}</td>
+        <td>${formatStatusBadge(r.status)}</td>
+        <td><small>${escapeHtml_(r.review_note || '-')}</small></td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="8">Gagal memuat hasil MCU: ${escapeHtml_(err.message)}</td></tr>`;
   }
-  tbody.innerHTML = res.results.map(r => `
-    <tr>
-      <td>${r.examination_date}<br><small>${r.examination_day}</small></td>
-      <td><a href="#" onclick="openEmployeeDetail('${r.employee_id}');return false;"><strong>${r.employee_name}</strong></a><br><small>${r.employee_number || '-'}</small></td>
-      <td>${r.group_name}</td>
-      <td>${r.parameter_name}</td>
-      <td><strong>${r.raw_value}</strong> ${r.unit}</td>
-      <td>${r.reference_snapshot || '-'}</td>
-      <td>${formatStatusBadge(r.status)}</td>
-      <td><small>${r.review_note || '-'}</small></td>
-    </tr>
-  `).join('');
 }
 
 async function refreshEmployeesTable() {
-  const q = document.getElementById('empSearchInput').value.trim();
-  const res = await callApi('employees.list', { query: q });
-  const tbody = document.getElementById('employeesTableBody');
-  if (!res.employees.length) {
-    tbody.innerHTML = '<tr><td colspan="5">Belum ada data karyawan.</td></tr>';
-    return;
+  const tbody = byId_('employeesTableBody');
+  if (!tbody) return;
+  const q = (byId_('empSearchInput')?.value || '').trim();
+
+  try {
+    const res = await callApi('employees.list', { query: q });
+    const list = res.employees || [];
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="5">Belum ada data karyawan.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map(e => `
+      <tr>
+        <td>${escapeHtml_(e.employee_number || '-')}</td>
+        <td><strong>${escapeHtml_(e.employee_name)}</strong></td>
+        <td>${escapeHtml_(e.department || '-')}</td>
+        <td>${escapeHtml_(e.gender || '-')}</td>
+        <td><button type="button" class="btn btn-outline" onclick="openEmployeeDetail('${escapeHtml_(e.employee_id)}')">Lihat Detail MCU</button></td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="5">Gagal memuat data karyawan: ${escapeHtml_(err.message)}</td></tr>`;
   }
-  tbody.innerHTML = res.employees.map(e => `
-    <tr>
-      <td>${e.employee_number || '-'}</td>
-      <td><strong>${e.employee_name}</strong></td>
-      <td>${e.department || '-'}</td>
-      <td>${e.gender || '-'}</td>
-      <td><button class="btn btn-outline" onclick="openEmployeeDetail('${e.employee_id}')">Lihat Detail MCU</button></td>
-    </tr>
-  `).join('');
 }
 
-async function openEmployeeDetail(employeeId) {
-  const year = document.getElementById('filterYear').value;
+window.openEmployeeDetail = async function(employeeId) {
+  const year = byId_('filterYear')?.value || '';
   const res = await callApi('mcu.detail', { employeeId, year });
   const emp = res.employee || {};
-  document.getElementById('detailModalTitle').textContent = `Detail MCU: ${emp.employee_name || employeeId} (${emp.employee_number || '-'})`;
-  document.getElementById('detailDisclaimerBox').textContent = res.disclaimer;
+
+  const titleEl = byId_('detailModalTitle');
+  const discEl = byId_('detailDisclaimerBox');
+  const body = byId_('detailGroupedBody');
+
+  if (titleEl) {
+    titleEl.textContent = `Detail MCU: ${emp.employee_name || employeeId} (${emp.employee_number || '-'})`;
+  }
+  if (discEl) discEl.textContent = res.disclaimer || '';
 
   const grouped = res.groupedResults || {};
   const groups = Object.keys(grouped);
-  const body = document.getElementById('detailGroupedBody');
 
-  if (!groups.length) {
-    body.innerHTML = '<p>Belum ada hasil pemeriksaan tercatat untuk karyawan ini.</p>';
-  } else {
-    body.innerHTML = groups.map(gName => {
-      const items = grouped[gName];
-      const rowsHtml = items.map(it => `
-        <tr>
-          <td>${it.examination_date}</td>
-          <td>${it.parameter_name}</td>
-          <td><strong>${it.raw_value}</strong> ${it.unit}</td>
-          <td>${it.reference_snapshot || '-'}</td>
-          <td>${formatStatusBadge(it.status)}</td>
-          <td><small>${it.source_file || '-'} (baris ${it.source_row || '-'})</small></td>
-        </tr>
-      `).join('');
-      return `
-        <div class="sub-card">
-          <h4>Kelompok: ${gName}</h4>
-          <div class="table-responsive">
-            <table class="data-table">
-              <thead><tr><th>Tanggal</th><th>Parameter</th><th>Hasil</th><th>Rujukan Tersimpan</th><th>Status</th><th>Sumber</th></tr></thead>
-              <tbody>${rowsHtml}</tbody>
-            </table>
+  if (body) {
+    if (!groups.length) {
+      body.innerHTML = '<p>Belum ada hasil pemeriksaan tercatat untuk karyawan ini.</p>';
+    } else {
+      body.innerHTML = groups.map(gName => {
+        const items = grouped[gName];
+        const rowsHtml = items.map(it => `
+          <tr>
+            <td>${escapeHtml_(it.examination_date)}</td>
+            <td>${escapeHtml_(it.parameter_name)}</td>
+            <td><strong>${escapeHtml_(it.raw_value)}</strong> ${escapeHtml_(it.unit)}</td>
+            <td>${escapeHtml_(it.reference_snapshot || '-')}</td>
+            <td>${formatStatusBadge(it.status)}</td>
+            <td><small>${escapeHtml_(it.source_file || '-')} (baris ${escapeHtml_(it.source_row || '-')})</small></td>
+          </tr>
+        `).join('');
+        return `
+          <div class="sub-card">
+            <h4>Kelompok: ${escapeHtml_(gName)}</h4>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead><tr><th>Tanggal</th><th>Parameter</th><th>Hasil</th><th>Rujukan Tersimpan</th><th>Status</th><th>Sumber</th></tr></thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      `;
-    }).join('');
+        `;
+      }).join('');
+    }
   }
 
-  document.getElementById('detailModal').classList.remove('hidden');
-}
+  const modal = byId_('detailModal');
+  if (modal) modal.classList.remove('hidden');
+};
 
-document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+byId_('uploadForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const fileInput = document.getElementById('excelFileInput');
-  const year = document.getElementById('uploadYear').value;
-  if (!fileInput.files.length) return;
+  const fileInput = byId_('excelFileInput');
+  const year = byId_('uploadYear')?.value || String(new Date().getFullYear());
+  if (!fileInput || !fileInput.files.length) return;
 
   const file = fileInput.files[0];
   const base64Data = await readFileAsBase64(file);
+  const btn = byId_('btnPreviewUpload');
 
   try {
-    const btn = document.getElementById('btnPreviewUpload');
-    btn.disabled = true;
-    btn.textContent = 'Memproses...';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Memproses...';
+    }
 
     const res = await callApi('mcu.upload', {
       fileName: file.name,
@@ -401,71 +488,100 @@ document.getElementById('uploadForm').addEventListener('submit', async (e) => {
     });
 
     state.currentBatchId = res.batchId;
-    document.getElementById('uploadPreviewPanel').classList.remove('hidden');
-    document.getElementById('uploadSummaryMeta').innerHTML = `
-      <strong>Batch ID:</strong> <code>${res.batchId}</code> |
-      <strong>Format Terdeteksi:</strong> ${res.formatDetected} |
-      <strong>Baris Sumber:</strong> ${res.totalRows} |
-      <strong>Item Terpetakan:</strong> ${res.validRowCount}
-    `;
+    const panel = byId_('uploadPreviewPanel');
+    if (panel) panel.classList.remove('hidden');
 
-    const errBox = document.getElementById('uploadErrorsBox');
-    if (res.errors && res.errors.length) {
-      errBox.textContent = `Peringatan baris bermasalah (${res.errors.length}): ` + res.errors.map(x => `Baris ${x.row}: ${x.message}`).join(' | ');
-      errBox.classList.remove('hidden');
-    } else {
-      errBox.classList.add('hidden');
+    const metaBox = byId_('uploadSummaryMeta');
+    if (metaBox) {
+      metaBox.innerHTML = `
+        <strong>Batch ID:</strong> <code>${escapeHtml_(res.batchId)}</code> |
+        <strong>Format Terdeteksi:</strong> ${escapeHtml_(res.formatDetected)} |
+        <strong>Baris Sumber:</strong> ${escapeHtml_(res.totalRows)} |
+        <strong>Item Terpetakan:</strong> ${escapeHtml_(res.validRowCount)}
+      `;
     }
 
-    const unkBox = document.getElementById('uploadUnknownParamsBox');
-    if (res.unknownParameters && res.unknownParameters.length) {
-      unkBox.textContent = `Parameter belum terdaftar di Master Parameter (akan berstatus REVIEW): ${res.unknownParameters.join(', ')}`;
-      unkBox.classList.remove('hidden');
-    } else {
-      unkBox.classList.add('hidden');
+    const errBox = byId_('uploadErrorsBox');
+    if (errBox) {
+      if (res.errors && res.errors.length) {
+        errBox.textContent = `Peringatan baris bermasalah (${res.errors.length}): ` + res.errors.map(x => `Baris ${x.row}: ${x.message}`).join(' | ');
+        errBox.classList.remove('hidden');
+      } else {
+        errBox.classList.add('hidden');
+      }
     }
 
-    document.getElementById('uploadPreviewBody').innerHTML = (res.previewRows || []).map(p => `
-      <tr>
-        <td>${p.sourceRow}</td>
-        <td>${p.employeeNumber || '-'}</td>
-        <td>${p.employeeName}</td>
-        <td>${p.examDate}</td>
-        <td>${p.parameterName}</td>
-        <td>${p.rawValue}</td>
-      </tr>
-    `).join('');
+    const unkBox = byId_('uploadUnknownParamsBox');
+    if (unkBox) {
+      if (res.unknownParameters && res.unknownParameters.length) {
+        unkBox.textContent = `Parameter belum terdaftar di Master Parameter (akan berstatus REVIEW): ${res.unknownParameters.join(', ')}`;
+        unkBox.classList.remove('hidden');
+      } else {
+        unkBox.classList.add('hidden');
+      }
+    }
+
+    const previewBody = byId_('uploadPreviewBody');
+    if (previewBody) {
+      previewBody.innerHTML = (res.previewRows || []).map(p => `
+        <tr>
+          <td>${escapeHtml_(p.sourceRow)}</td>
+          <td>${escapeHtml_(p.employeeNumber || '-')}</td>
+          <td>${escapeHtml_(p.employeeName)}</td>
+          <td>${escapeHtml_(p.examDate)}</td>
+          <td>${escapeHtml_(p.parameterName)}</td>
+          <td>${escapeHtml_(p.rawValue)}</td>
+        </tr>
+      `).join('');
+    }
   } catch (err) {
     alert('Gagal pratinjau file: ' + err.message);
   } finally {
-    const btn = document.getElementById('btnPreviewUpload');
-    btn.disabled = false;
-    btn.textContent = 'Unggah & Pratinjau';
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Unggah & Pratinjau';
+    }
   }
 });
 
-document.getElementById('btnConfirmImport').addEventListener('click', async () => {
+byId_('btnConfirmImport')?.addEventListener('click', async () => {
   if (!state.currentBatchId) return;
+  const btnConfirm = byId_('btnConfirmImport');
   try {
-    const policy = document.getElementById('duplicatePolicySelect').value;
+    if (btnConfirm) {
+      btnConfirm.disabled = true;
+      btnConfirm.textContent = 'Mengimpor...';
+    }
+    const policy = byId_('duplicatePolicySelect')?.value || 'UPDATE';
     const res = await callApi('mcu.import.confirm', {
       batchId: state.currentBatchId,
       importMode: 'VALID_ONLY',
       duplicatePolicy: policy
     });
+
     alert(`Impor selesai! ${res.importedCount} hasil diproses (${res.newEmployees} karyawan baru).`);
-    document.getElementById('uploadPreviewPanel').classList.add('hidden');
+    byId_('uploadPreviewPanel')?.classList.add('hidden');
     state.currentBatchId = null;
-    refreshDashboard();
+
+    await loadParametersDropdown();
+    await refreshDashboard();
+    await refreshResultsTable();
   } catch (err) {
     alert('Gagal mengimpor data: ' + err.message);
+  } finally {
+    if (btnConfirm) {
+      btnConfirm.disabled = false;
+      btnConfirm.textContent = 'Konfirmasi & Impor Data';
+    }
   }
 });
 
-document.getElementById('btnCancelImport').addEventListener('click', async () => {
+byId_('btnCancelImport')?.addEventListener('click', async () => {
   if (!state.currentBatchId) return;
-  await callApi('mcu.import.confirm', { batchId: state.currentBatchId, importMode: 'CANCEL' });
-  document.getElementById('uploadPreviewPanel').classList.add('hidden');
+  try {
+    await callApi('mcu.import.confirm', { batchId: state.currentBatchId, importMode: 'CANCEL' });
+  } catch (e) {}
+  byId_('uploadPreviewPanel')?.classList.add('hidden');
   state.currentBatchId = null;
 });
 
@@ -473,8 +589,9 @@ function readFileAsBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
-      const base64 = String(reader.result).split(',')[1];
-      resolve(base64);
+      const resultStr = String(reader.result || '');
+      const parts = resultStr.split(',');
+      resolve(parts.length > 1 ? parts[1] : resultStr);
     };
     reader.onerror = reject;
     reader.readAsDataURL(file);
@@ -485,85 +602,89 @@ async function loadParametersDropdown() {
   const res = await callApi('parameters.list', {}, false);
   state.parameters = res.parameters || [];
   const groups = [...new Set(state.parameters.map(p => p.group_name).filter(Boolean))];
-  const sel = document.getElementById('filterGroup');
+  const sel = byId_('filterGroup');
+  if (!sel) return;
   const currentVal = sel.value;
   sel.innerHTML = '<option value="">Semua Kelompok</option>' +
-    groups.map(g => `<option value="${g}">${g}</option>`).join('');
+    groups.map(g => `<option value="${escapeHtml_(g)}">${escapeHtml_(g)}</option>`).join('');
   sel.value = currentVal;
 }
 
 async function refreshParametersTable() {
   await loadParametersDropdown();
-  const isAdmin = String(state.user.role).toLowerCase() === 'admin';
-  const tbody = document.getElementById('parametersTableBody');
+  const isAdmin = String(state.user?.role || '').toLowerCase() === 'admin';
+  const tbody = byId_('parametersTableBody');
+  if (!tbody) return;
+
   tbody.innerHTML = state.parameters.map(p => `
     <tr>
-      <td><code>${p.parameter_id}</code></td>
-      <td>${p.group_name}</td>
-      <td><strong>${p.parameter_name}</strong></td>
-      <td>${p.unit || '-'}</td>
-      <td><code>${p.rule_type}</code></td>
-      <td>${p.source_reference || '-'}</td>
-      <td>v${p.version || 1}</td>
+      <td><code>${escapeHtml_(p.parameter_id)}</code></td>
+      <td>${escapeHtml_(p.group_name)}</td>
+      <td><strong>${escapeHtml_(p.parameter_name)}</strong></td>
+      <td>${escapeHtml_(p.unit || '-')}</td>
+      <td><code>${escapeHtml_(p.rule_type)}</code></td>
+      <td>${escapeHtml_(p.source_reference || '-')}</td>
+      <td>v${escapeHtml_(p.version || 1)}</td>
       <td>${p.is_active ? '<span class="status-badge st-NORMAL">Aktif</span>' : '<span class="status-badge st-REVIEW">Nonaktif</span>'}</td>
-      ${isAdmin ? `<td><button class="btn btn-outline" onclick='editParameter(${JSON.stringify(p).replace(/'/g, "&apos;")})'>Edit</button></td>` : ''}
+      ${isAdmin ? `<td><button type="button" class="btn btn-outline" onclick='editParameter(${JSON.stringify(p).replace(/'/g, "&apos;")})'>Edit</button></td>` : ''}
     </tr>
   `).join('');
 }
 
 window.editParameter = function(param) {
-  document.getElementById('parameterFormCard').classList.remove('hidden');
-  document.getElementById('paramId').value = param.parameter_id;
-  document.getElementById('paramGroup').value = param.group_name;
-  document.getElementById('paramName').value = param.parameter_name;
-  document.getElementById('paramUnit').value = param.unit || '';
-  document.getElementById('paramRuleType').value = param.rule_type || 'NO_RULE';
-  document.getElementById('paramSourceRef').value = param.source_reference || '';
-  document.getElementById('paramRuleJson').value = param.rule_definition_json || '{}';
-  document.getElementById('paramIsActive').checked = Boolean(param.is_active);
+  byId_('parameterFormCard')?.classList.remove('hidden');
+  byId_('paramId').value = param.parameter_id || '';
+  byId_('paramGroup').value = param.group_name || '';
+  byId_('paramName').value = param.parameter_name || '';
+  byId_('paramUnit').value = param.unit || '';
+  byId_('paramRuleType').value = param.rule_type || 'NO_RULE';
+  byId_('paramSourceRef').value = param.source_reference || '';
+  byId_('paramRuleJson').value = param.rule_definition_json || '{}';
+  byId_('paramIsActive').checked = Boolean(param.is_active);
 };
 
-document.getElementById('btnNewParameter').addEventListener('click', () => {
-  document.getElementById('parameterForm').reset();
-  document.getElementById('paramId').value = '';
-  document.getElementById('paramRuleJson').value = '{}';
-  document.getElementById('parameterFormCard').classList.remove('hidden');
+byId_('btnNewParameter')?.addEventListener('click', () => {
+  byId_('parameterForm')?.reset();
+  byId_('paramId').value = '';
+  byId_('paramRuleJson').value = '{}';
+  byId_('parameterFormCard')?.classList.remove('hidden');
 });
 
-document.getElementById('btnCancelParamForm').addEventListener('click', () => {
-  document.getElementById('parameterFormCard').classList.add('hidden');
+byId_('btnCancelParamForm')?.addEventListener('click', () => {
+  byId_('parameterFormCard')?.classList.add('hidden');
 });
 
-document.getElementById('parameterForm').addEventListener('submit', async (e) => {
+byId_('parameterForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const payload = {
-    parameter_id: document.getElementById('paramId').value || null,
-    group_name: document.getElementById('paramGroup').value,
-    parameter_name: document.getElementById('paramName').value,
-    unit: document.getElementById('paramUnit').value,
-    rule_type: document.getElementById('paramRuleType').value,
-    source_reference: document.getElementById('paramSourceRef').value,
-    rule_definition_json: document.getElementById('paramRuleJson').value,
-    is_active: document.getElementById('paramIsActive').checked
+    parameter_id: byId_('paramId').value || null,
+    group_name: byId_('paramGroup').value,
+    parameter_name: byId_('paramName').value,
+    unit: byId_('paramUnit').value,
+    rule_type: byId_('paramRuleType').value,
+    source_reference: byId_('paramSourceRef').value,
+    rule_definition_json: byId_('paramRuleJson').value,
+    is_active: byId_('paramIsActive').checked
   };
   await callApi('parameters.save', { parameter: payload });
-  document.getElementById('parameterFormCard').classList.add('hidden');
+  byId_('parameterFormCard')?.classList.add('hidden');
   refreshParametersTable();
 });
 
 async function refreshUsersTable() {
+  const tbody = byId_('usersTableBody');
+  if (!tbody) return;
   const res = await callApi('users.list');
-  const tbody = document.getElementById('usersTableBody');
   tbody.innerHTML = (res.users || []).map(u => `
     <tr>
-      <td><code>${u.user_id}</code></td>
-      <td>${u.username}</td>
-      <td>${u.display_name}</td>
-      <td>${u.role}</td>
+      <td><code>${escapeHtml_(u.user_id)}</code></td>
+      <td>${escapeHtml_(u.username)}</td>
+      <td>${escapeHtml_(u.display_name)}</td>
+      <td>${escapeHtml_(u.role)}</td>
       <td>${u.is_active ? 'Aktif' : 'Nonaktif'}</td>
-      <td>${String(u.last_login_at || '').slice(0, 16).replace('T', ' ') || '-'}</td>
+      <td>${escapeHtml_(String(u.last_login_at || '').slice(0, 16).replace('T', ' ') || '-')}</td>
       <td>
-        <button class="btn btn-outline" onclick="toggleUser('${u.user_id}', ${!u.is_active})">${u.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+        <button type="button" class="btn btn-outline" onclick="toggleUser('${escapeHtml_(u.user_id)}', ${!u.is_active})">${u.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button>
       </td>
     </tr>
   `).join('');
@@ -574,14 +695,14 @@ window.toggleUser = async function(targetUserId, nextActive) {
   refreshUsersTable();
 };
 
-document.getElementById('userForm').addEventListener('submit', async (e) => {
+byId_('userForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   await callApi('users.save', {
     userData: {
-      username: document.getElementById('newUsername').value,
-      display_name: document.getElementById('newDisplayName').value,
-      role: document.getElementById('newUserRole').value,
-      password: document.getElementById('newUserPassword').value
+      username: byId_('newUsername').value,
+      display_name: byId_('newDisplayName').value,
+      role: byId_('newUserRole').value,
+      password: byId_('newUserPassword').value
     }
   });
   e.target.reset();
@@ -589,26 +710,27 @@ document.getElementById('userForm').addEventListener('submit', async (e) => {
 });
 
 async function refreshAuditTable() {
+  const tbody = byId_('auditTableBody');
+  if (!tbody) return;
   const res = await callApi('audit.list', { limit: 100 });
-  const tbody = document.getElementById('auditTableBody');
   tbody.innerHTML = (res.logs || []).map(l => `
     <tr>
-      <td>${String(l.event_time || '').slice(0, 19).replace('T', ' ')}</td>
-      <td><code>${l.actor_user_id}</code></td>
-      <td><strong>${l.event_type}</strong></td>
-      <td>${l.target_id}</td>
-      <td>${l.result}</td>
-      <td><small>${l.metadata_minimal}</small></td>
+      <td>${escapeHtml_(String(l.event_time || '').slice(0, 19).replace('T', ' '))}</td>
+      <td><code>${escapeHtml_(l.actor_user_id)}</code></td>
+      <td><strong>${escapeHtml_(l.event_type)}</strong></td>
+      <td>${escapeHtml_(l.target_id)}</td>
+      <td>${escapeHtml_(l.result)}</td>
+      <td><small>${escapeHtml_(l.metadata_minimal)}</small></td>
     </tr>
   `).join('');
 }
 
-document.getElementById('changePasswordForm').addEventListener('submit', async (e) => {
+byId_('changePasswordForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   try {
     await callApi('auth.changePassword', {
-      oldPassword: document.getElementById('oldPasswordInput').value,
-      newPassword: document.getElementById('newPasswordInput').value
+      oldPassword: byId_('oldPasswordInput').value,
+      newPassword: byId_('newPasswordInput').value
     });
     alert('Kata sandi berhasil diperbarui.');
     e.target.reset();
@@ -622,13 +744,13 @@ async function handleExport(format) {
     const res = await callApi('reports.export', { format, filters: getActiveFilters() });
     if (format === 'HTML' && res.htmlContent) {
       const blob = new Blob([res.htmlContent], { type: 'text/html;charset=utf-8' });
-      triggerDownload(blob, res.fileName);
+      triggerDownload(blob, res.fileName || 'Laporan_AYO-CEK.html');
     } else if (format === 'PDF' && res.base64) {
       const byteChars = atob(res.base64);
       const byteNums = new Array(byteChars.length);
       for (let i = 0; i < byteChars.length; i++) byteNums[i] = byteChars.charCodeAt(i);
       const blob = new Blob([new Uint8Array(byteNums)], { type: 'application/pdf' });
-      triggerDownload(blob, res.fileName);
+      triggerDownload(blob, res.fileName || 'Laporan_AYO-CEK.pdf');
     }
   } catch (err) {
     alert('Gagal mengekspor laporan: ' + err.message);
@@ -646,19 +768,21 @@ function triggerDownload(blob, fileName) {
   URL.revokeObjectURL(url);
 }
 
-document.getElementById('loginForm').addEventListener('submit', async (e) => {
+byId_('loginForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const url = document.getElementById('gasUrlInput').value.trim();
-  const username = document.getElementById('usernameInput').value.trim();
-  const password = document.getElementById('passwordInput').value;
+  const url = (byId_('gasUrlInput')?.value || '').trim();
+  const username = (byId_('usernameInput')?.value || '').trim();
+  const password = byId_('passwordInput')?.value || '';
 
   state.apiUrl = url;
   localStorage.setItem('ayo_cek_gas_url', url);
 
+  const btn = byId_('btnLogin');
   try {
-    const btn = document.getElementById('btnLogin');
-    btn.disabled = true;
-    btn.textContent = 'Memeriksa kredensial...';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Memeriksa kredensial...';
+    }
 
     const res = await callApi('auth.login', { username, password }, false);
     state.token = res.token;
@@ -673,13 +797,14 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
   } catch (err) {
     showLoginView(err.message);
   } finally {
-    const btn = document.getElementById('btnLogin');
-    btn.disabled = false;
-    btn.textContent = 'Masuk ke Sistem';
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Masuk ke Sistem';
+    }
   }
 });
 
-document.getElementById('btnLogout').addEventListener('click', async () => {
+byId_('btnLogout')?.addEventListener('click', async () => {
   try { await callApi('auth.logout', {}, false); } catch (e) {}
   forceSessionExpired('Anda telah keluar dari sistem.');
 });
@@ -688,44 +813,59 @@ document.querySelectorAll('.nav-item').forEach(btn => {
   btn.addEventListener('click', () => switchView(btn.dataset.view));
 });
 
-document.getElementById('btnApplyFilter').addEventListener('click', () => {
-  updateContextualVisual(document.getElementById('filterGroup').value);
+byId_('btnApplyFilter')?.addEventListener('click', () => {
+  updateContextualVisual(byId_('filterGroup')?.value || '');
   if (state.currentView === 'dashboard') refreshDashboard();
   if (state.currentView === 'results') refreshResultsTable();
 });
 
-document.getElementById('btnResetFilter').addEventListener('click', () => {
-  document.getElementById('filterEmployee').value = '';
-  document.getElementById('filterYear').value = '';
-  document.getElementById('filterDate').value = '';
-  document.getElementById('filterDay').value = '';
-  document.getElementById('filterGroup').value = '';
-  document.getElementById('filterStatus').value = '';
+byId_('btnResetFilter')?.addEventListener('click', () => {
+  if (byId_('filterEmployee')) byId_('filterEmployee').value = '';
+  if (byId_('filterYear')) byId_('filterYear').value = '';
+  if (byId_('filterDate')) byId_('filterDate').value = '';
+  if (byId_('filterDay')) byId_('filterDay').value = '';
+  if (byId_('filterGroup')) byId_('filterGroup').value = '';
+  if (byId_('filterStatus')) byId_('filterStatus').value = '';
   updateContextualVisual('');
   if (state.currentView === 'dashboard') refreshDashboard();
   if (state.currentView === 'results') refreshResultsTable();
 });
 
-document.getElementById('filterGroup').addEventListener('change', (e) => {
+byId_('filterGroup')?.addEventListener('change', (e) => {
   updateContextualVisual(e.target.value);
 });
 
-document.getElementById('empSearchInput').addEventListener('input', () => refreshEmployeesTable());
-document.getElementById('btnExportHtml').addEventListener('click', () => handleExport('HTML'));
-document.getElementById('btnExportPdf').addEventListener('click', () => handleExport('PDF'));
-document.getElementById('btnCloseModal').addEventListener('click', () => document.getElementById('detailModal').classList.add('hidden'));
+byId_('empSearchInput')?.addEventListener('input', () => refreshEmployeesTable());
+byId_('btnExportHtml')?.addEventListener('click', () => handleExport('HTML'));
+byId_('btnExportPdf')?.addEventListener('click', () => handleExport('PDF'));
+byId_('btnCloseModal')?.addEventListener('click', () => byId_('detailModal')?.classList.add('hidden'));
 
-document.getElementById('btnOpenSidebar').addEventListener('click', () => {
-  document.getElementById('sidebar').classList.add('open');
-  document.getElementById('sidebarOverlay').classList.remove('hidden');
+byId_('btnOpenSidebar')?.addEventListener('click', () => {
+  byId_('sidebar')?.classList.add('open');
+  byId_('sidebarOverlay')?.classList.remove('hidden');
 });
-document.getElementById('btnCloseSidebar').addEventListener('click', () => {
-  document.getElementById('sidebar').classList.remove('open');
-  document.getElementById('sidebarOverlay').classList.add('hidden');
+byId_('btnCloseSidebar')?.addEventListener('click', () => {
+  byId_('sidebar')?.classList.remove('open');
+  byId_('sidebarOverlay')?.classList.add('hidden');
 });
-document.getElementById('sidebarOverlay').addEventListener('click', () => {
-  document.getElementById('sidebar').classList.remove('open');
-  document.getElementById('sidebarOverlay').classList.add('hidden');
+byId_('sidebarOverlay')?.addEventListener('click', () => {
+  byId_('sidebar')?.classList.remove('open');
+  byId_('sidebarOverlay')?.classList.add('hidden');
+});
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  state.deferredPwaPrompt = e;
+  const installBtn = byId_('btnInstallPwa');
+  if (installBtn) installBtn.style.display = 'block';
+});
+
+byId_('btnInstallPwa')?.addEventListener('click', async () => {
+  if (!state.deferredPwaPrompt) return;
+  state.deferredPwaPrompt.prompt();
+  await state.deferredPwaPrompt.userChoice;
+  state.deferredPwaPrompt = null;
+  byId_('btnInstallPwa').style.display = 'none';
 });
 
 (function init() {
