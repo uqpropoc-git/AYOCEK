@@ -1,8 +1,3 @@
-/**
- * AYO-CEK Frontend Controller (GitHub Pages -> Google Apps Script API)
- * Mendukung alur MCU Analytics, Upload/Import, Session 10 Menit, dan PWA Install.
- */
-
 const SESSION_DURATION_MS = 10 * 60 * 1000;
 
 const state = {
