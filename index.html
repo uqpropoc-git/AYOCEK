@@ -46,10 +46,8 @@
 
   <!-- SHELL APLIKASI UTAMA -->
   <div id="appShell" class="app-shell hidden">
-    <!-- Overlay Mobile -->
     <div id="sidebarOverlay" class="sidebar-overlay hidden"></div>
 
-    <!-- Sidebar Kiri (Hijau Tua / Toska sesuai Referensi UI) -->
     <aside id="sidebar" class="sidebar" aria-label="Navigasi Utama">
       <div class="sidebar-header">
         <div class="brand-logo">
@@ -83,9 +81,7 @@
       </div>
     </aside>
 
-    <!-- Konten Utama -->
     <main class="main-content">
-      <!-- Topbar -->
       <header class="topbar">
         <div class="topbar-left">
           <button id="btnOpenSidebar" class="btn-icon mobile-only" aria-label="Buka Menu">&#9776;</button>
@@ -100,7 +96,6 @@
         </div>
       </header>
 
-      <!-- Banner Disclaimer Medis -->
       <div class="banner-info" role="note">
         <span class="banner-icon">&#9432;</span>
         <div>
@@ -108,7 +103,6 @@
         </div>
       </div>
 
-      <!-- Panel Filter Global (Dapat dikombinasikan) -->
       <section id="globalFilterBar" class="filter-card">
         <div class="filter-grid">
           <div class="filter-field">
@@ -158,7 +152,6 @@
           </div>
         </div>
         <div class="filter-footer">
-          <!-- Visual / Animasi Kontekstual Kelompok Pemeriksaan (FR-13) -->
           <div id="contextualVisualBox" class="contextual-visual" aria-live="polite">
             <div id="contextualSvgContainer" class="svg-anim-box"></div>
             <span id="contextualLabel">Menampilkan seluruh kelompok pemeriksaan MCU</span>
@@ -311,36 +304,36 @@
 
           <div id="uploadPreviewPanel" class="preview-box hidden">
             <h4>Hasil Validasi & Pratinjau Impor</h4>
-            <div id="uploadSummaryMeta" class="meta
+            <div id="uploadSummaryMeta" class="meta-box"></div>
+
+            <div id="uploadErrorsBox" class="alert alert-danger hidden"></div>
+            <div id="uploadUnknownParamsBox" class="alert alert-warning hidden"></div>
+
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Baris</th>
+                    <th>NIK</th>
+                    <th>Nama Karyawan</th>
+                    <th>Tanggal</th>
+                    <th>Parameter</th>
+                    <th>Nilai Mentah</th>
+                  </tr>
+                </thead>
+                <tbody id="uploadPreviewBody"></tbody>
+              </table>
             </div>
 
-          <div id="uploadErrorsBox" class="alert alert-danger hidden"></div>
-          <div id="uploadUnknownParamsBox" class="alert alert-warning hidden"></div>
-
-          <div class="table-responsive">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Baris</th>
-                  <th>NIK</th>
-                  <th>Nama Karyawan</th>
-                  <th>Tanggal</th>
-                  <th>Parameter</th>
-                  <th>Nilai Mentah</th>
-                </tr>
-              </thead>
-              <tbody id="uploadPreviewBody"></tbody>
-            </table>
-          </div>
-
-          <div class="confirm-actions">
-            <label for="duplicatePolicySelect">Kebijakan Duplikasi:</label>
-            <select id="duplicatePolicySelect" class="input-sm">
-              <option value="UPDATE">Perbarui data yang sudah ada (UPDATE)</option>
-              <option value="SKIP">Lewati duplikat (SKIP)</option>
-            </select>
-            <button id="btnCancelImport" class="btn btn-outline">Batalkan Batch</button>
-            <button id="btnConfirmImport" class="btn btn-primary">Konfirmasi & Impor Data</button>
+            <div class="confirm-actions">
+              <label for="duplicatePolicySelect">Kebijakan Duplikasi:</label>
+              <select id="duplicatePolicySelect" class="input-sm">
+                <option value="UPDATE">Perbarui data yang sudah ada (UPDATE)</option>
+                <option value="SKIP">Lewati duplikat (SKIP)</option>
+              </select>
+              <button id="btnCancelImport" class="btn btn-outline">Batalkan Batch</button>
+              <button id="btnConfirmImport" class="btn btn-primary">Konfirmasi & Impor Data</button>
+            </div>
           </div>
         </div>
       </section>
