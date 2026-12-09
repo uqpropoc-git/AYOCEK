@@ -1,7 +1,8 @@
-const CACHE_NAME = 'ayo-cek-pwa-v1';
+const CACHE_NAME = 'ayo-cek-pwa-v2';
 const STATIC_ASSETS = [
   './',
   './index.html',
+  './config.js',
   './styles.css',
   './app.js',
   './manifest.json',
@@ -33,7 +34,6 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
 
-  // Jangan pernah meng-cache request non-GET atau panggilan ke Google Apps Script / API
   if (
     req.method !== 'GET' ||
     url.hostname.includes('script.google.com') ||
@@ -42,7 +42,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Tangani hanya aset statis dari origin sendiri
   if (url.origin === self.location.origin) {
     event.respondWith(
       caches.match(req).then((cached) => {
