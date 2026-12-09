@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AYO-CEK — Stylesheet (Bottom Nav Mobile/Tablet + Mobile Session Bar + PWA)
+   AYO-CEK — Stylesheet (Bottom Nav Mobile/Tablet + Session Bar + PWA)
    ========================================================================== */
 
 :root {
@@ -49,11 +49,10 @@ body {
   display: none !important;
 }
 
-/* Sembunyikan shell & menu selama #appShell tersembunyi (halaman login) */
+/* Sembunyikan shell & sidebar saat berada di halaman login */
 #appShell.hidden,
 #appShell.hidden .sidebar,
-#appShell.hidden .main-content,
-#appShell.hidden .mobile-session-bar {
+#appShell.hidden .main-content {
   display: none !important;
 }
 
@@ -853,49 +852,6 @@ select:focus {
     min-height: 100vh;
   }
 
-  #appShell:not(.hidden) .mobile-session-bar {
-    display: flex !important;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    background: #0F172A;
-    color: #F8FAFC;
-    padding: 9px 12px;
-    border-radius: var(--radius-md);
-    margin-bottom: 12px;
-    box-shadow: var(--shadow-sm);
-  }
-
-  .mobile-session-meta {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    font-size: 0.78rem;
-    font-weight: 600;
-  }
-
-  .mobile-timer-pill {
-    background: rgba(16, 185, 129, 0.18);
-    color: #6EE7B7;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 0.72rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .btn-logout-sm {
-    padding: 6px 11px;
-    border-radius: var(--radius-sm);
-    border: 1px solid rgba(248, 113, 113, 0.5);
-    background: rgba(220, 38, 38, 0.2);
-    color: #FECACA;
-    font-size: 0.76rem;
-    font-weight: 700;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-
   #appShell:not(.hidden) aside#sidebar.sidebar,
   #appShell:not(.hidden) .sidebar,
   #appShell:not(.hidden) .sidebar.open {
@@ -962,6 +918,49 @@ select:focus {
   .nav-label {
     white-space: nowrap;
     line-height: 1.15;
+  }
+
+  #appShell:not(.hidden) .mobile-session-bar {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: #0F172A;
+    color: #F8FAFC;
+    padding: 9px 12px;
+    border-radius: var(--radius-md);
+    margin-bottom: 12px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .mobile-session-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+
+  .mobile-timer-pill {
+    background: rgba(16, 185, 129, 0.18);
+    color: #6EE7B7;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .btn-logout-sm {
+    padding: 6px 11px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(248, 113, 113, 0.5);
+    background: rgba(220, 38, 38, 0.2);
+    color: #FECACA;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
   }
 
   #appShell:not(.hidden) main.main-content,
