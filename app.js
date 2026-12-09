@@ -1,9 +1,8 @@
 /**
  * AYO-CEK Frontend Controller (GitHub Pages -> Google Apps Script API)
- * Termasuk Session Timeout 10 Menit, RBAC UI, Chart.js & Animasi Kontekstual
  */
 
-const SESSION_DURATION_MS = 10 * 60 * 1000; // 10 menit sesuai PRD
+const SESSION_DURATION_MS = 10 * 60 * 1000;
 
 const state = {
   apiUrl: localStorage.getItem('ayo_cek_gas_url') || '',
@@ -18,9 +17,6 @@ const state = {
   timerInterval: null
 };
 
-// ==========================================
-// API CLIENT & SESSION GUARD (10 MENIT)
-// ==========================================
 async function callApi(action, payload = {}, isUserActivity = true) {
   if (!state.apiUrl) throw new Error('URL Web App Google Apps Script belum diatur.');
 
@@ -90,9 +86,6 @@ function startSessionCountdown() {
   }, 1000);
 }
 
-// ==========================================
-// AUTH & NAVIGATION
-// ==========================================
 function showLoginView(errorMsg = '') {
   document.getElementById('appShell').classList.add('hidden');
   document.getElementById('loginView').classList.remove('hidden');
@@ -149,7 +142,6 @@ function switchView(viewName) {
   document.getElementById('pageTitle').textContent = info[0];
   document.getElementById('pageSubtitle').textContent = info[1];
 
-  // Tutup drawer di mobile
   document.getElementById('sidebar').classList.remove('open');
   document.getElementById('sidebarOverlay').classList.add('hidden');
 
@@ -172,9 +164,6 @@ function getActiveFilters() {
   };
 }
 
-// ==========================================
-// ANIMASI KONTEKSTUAL KELOMPOK PEMERIKSAAN (FR-13)
-// ==========================================
 function updateContextualVisual(groupName) {
   const g = String(groupName || '').toUpperCase();
   const container = document.getElementById('contextualSvgContainer');
@@ -217,14 +206,11 @@ function updateContextualVisual(groupName) {
 
   container.innerHTML = svg;
   container.classList.remove('anim-pulse');
-  void container.offsetWidth; // trigger reflow
+  void container.offsetWidth;
   container.classList.add('anim-pulse');
   label.textContent = desc;
 }
 
-// ==========================================
-// DASHBOARD & CHARTS
-// ==========================================
 async function refreshDashboard() {
   try {
     const res = await callApi('dashboard.summary', { filters: getActiveFilters() });
@@ -298,9 +284,6 @@ function renderRecentBatches(batches) {
   `).join('');
 }
 
-// ==========================================
-// HASIL MCU, KARYAWAN & MODAL DETAIL
-// ==========================================
 function formatStatusBadge(status) {
   const map = {
     NORMAL: 'Normal',
@@ -397,9 +380,6 @@ async function openEmployeeDetail(employeeId) {
   document.getElementById('detailModal').classList.remove('hidden');
 }
 
-// ==========================================
-// UPLOAD EXCEL & IMPORT
-// ==========================================
 document.getElementById('uploadForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const fileInput = document.getElementById('excelFileInput');
@@ -501,9 +481,6 @@ function readFileAsBase64(file) {
   });
 }
 
-// ==========================================
-// MASTER PARAMETER, USERS, AUDIT & EXPORT
-// ==========================================
 async function loadParametersDropdown() {
   const res = await callApi('parameters.list', {}, false);
   state.parameters = res.parameters || [];
@@ -640,7 +617,6 @@ document.getElementById('changePasswordForm').addEventListener('submit', async (
   }
 });
 
-// Ekspor HTML & PDF
 async function handleExport(format) {
   try {
     const res = await callApi('reports.export', { format, filters: getActiveFilters() });
@@ -670,9 +646,6 @@ function triggerDownload(blob, fileName) {
   URL.revokeObjectURL(url);
 }
 
-// ==========================================
-// EVENT LISTENERS UTAMA
-// ==========================================
 document.getElementById('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const url = document.getElementById('gasUrlInput').value.trim();
@@ -742,7 +715,6 @@ document.getElementById('btnExportHtml').addEventListener('click', () => handleE
 document.getElementById('btnExportPdf').addEventListener('click', () => handleExport('PDF'));
 document.getElementById('btnCloseModal').addEventListener('click', () => document.getElementById('detailModal').classList.add('hidden'));
 
-// Mobile drawer
 document.getElementById('btnOpenSidebar').addEventListener('click', () => {
   document.getElementById('sidebar').classList.add('open');
   document.getElementById('sidebarOverlay').classList.remove('hidden');
@@ -756,7 +728,6 @@ document.getElementById('sidebarOverlay').addEventListener('click', () => {
   document.getElementById('sidebarOverlay').classList.add('hidden');
 });
 
-// Bootstrap awal halaman
 (function init() {
   if (state.token && state.user && state.apiUrl && Date.now() < state.expiresAt) {
     showAppShell();
