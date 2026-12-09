@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AYO-CEK — Stylesheet (Bottom Navigation Bar di HP & Tablet + PWA)
+   AYO-CEK — Stylesheet (Bottom Nav Mobile/Tablet + Hidden on Login + PWA)
    ========================================================================== */
 
 :root {
@@ -28,7 +28,7 @@
   --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
   --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08);
   --sidebar-width: 260px;
-  --bottom-nav-height: 66px;
+  --bottom-nav-height: 64px;
 }
 
 * {
@@ -46,6 +46,13 @@ body {
 }
 
 .hidden {
+  display: none !important;
+}
+
+/* Sembunyikan sidebar & bottom bar selama #appShell tersembunyi (halaman login) */
+#appShell.hidden,
+#appShell.hidden .sidebar,
+#appShell.hidden .main-content {
   display: none !important;
 }
 
@@ -836,15 +843,14 @@ select:focus {
     display: inline-flex;
   }
 
-  .app-shell {
+  #appShell:not(.hidden) {
     display: block !important;
     min-height: 100vh;
   }
 
-  /* Paksa menu menjadi bottom bar di bagian bawah layar */
-  aside#sidebar.sidebar,
-  .sidebar,
-  .sidebar.open {
+  #appShell:not(.hidden) aside#sidebar.sidebar,
+  #appShell:not(.hidden) .sidebar,
+  #appShell:not(.hidden) .sidebar.open {
     position: fixed !important;
     top: auto !important;
     left: 0 !important;
@@ -877,8 +883,8 @@ select:focus {
     justify-content: flex-start !important;
     overflow-x: auto !important;
     overflow-y: hidden !important;
-    padding: 6px 8px !important;
-    gap: 4px !important;
+    padding: 5px 6px !important;
+    gap: 2px !important;
     scrollbar-width: none;
   }
 
@@ -888,20 +894,20 @@ select:focus {
 
   .nav-item {
     width: auto !important;
-    min-width: 72px !important;
+    min-width: 60px !important;
     flex: 0 0 auto !important;
     flex-direction: column !important;
     align-items: center !important;
     justify-content: center !important;
     text-align: center !important;
-    padding: 6px 8px !important;
-    gap: 3px !important;
-    font-size: 0.72rem !important;
+    padding: 5px 6px !important;
+    gap: 2px !important;
+    font-size: 0.68rem !important;
     border-radius: 8px !important;
   }
 
   .nav-item span:first-child {
-    font-size: 1.05rem;
+    font-size: 1rem;
     line-height: 1;
   }
 
@@ -910,8 +916,8 @@ select:focus {
     line-height: 1.15;
   }
 
-  main.main-content,
-  .main-content {
+  #appShell:not(.hidden) main.main-content,
+  #appShell:not(.hidden) .main-content {
     margin-left: 0 !important;
     width: 100% !important;
     padding: 12px 12px calc(var(--bottom-nav-height) + 28px + env(safe-area-inset-bottom, 0px)) !important;
@@ -953,8 +959,8 @@ select:focus {
   }
 
   .nav-item {
-    min-width: 64px !important;
-    padding: 6px 6px !important;
+    min-width: 56px !important;
+    padding: 5px 4px !important;
   }
 
   .modal {
